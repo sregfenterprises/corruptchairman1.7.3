@@ -23,40 +23,29 @@ fun LeagueTableScreen(
     fixtureRepository: FixtureRepository,
     onBack: () -> Unit
 ) {
-    var showAllLeagues by remember { mutableStateOf(false) }
     val trimmedLeague = leagueName.trim()
 
     var fixtures by remember { mutableStateOf<List<Fixture>>(emptyList()) }
     var leagueTable by remember { mutableStateOf<List<Club>>(emptyList()) }
 
-    LaunchedEffect(showAllLeagues, trimmedLeague) {
-        val fixtureFlow =
-            if (showAllLeagues) fixtureRepository.getAllFixtures()
-            else fixtureRepository.getFixturesByLeague(trimmedLeague)
-
-        fixtureFlow.collect { list ->
-            // Update fixtures state
+    // Load only THIS league's fixtures
+    LaunchedEffect(trimmedLeague) {
+        fixtureRepository.getFixturesByLeague(trimmedLeague).collect { list ->
             fixtures = list
             Log.d(TAG, "Loaded fixtures (${list.size})")
 
             if (list.isNotEmpty()) {
-                // Extract all unique clubs from fixtures
                 val clubsFromFixtures = list
                     .flatMap { listOf(it.homeTeam, it.awayTeam) }
                     .distinct()
                     .map { name -> Club(name = name) }
 
-                // Generate table: fixtures first, then clubs
                 val table = LeagueTableGenerator.updateLeagueTable(
                     fixtures = list,
                     clubs = clubsFromFixtures
                 )
 
-                Log.d(TAG, "League table generated (${table.size}) entries:")
-                table.forEach { c ->
-                    Log.d(TAG, "${c.name}: P=${c.played}, W=${c.won}, D=${c.drawn}, L=${c.lost}, GF=${c.goalsFor}, GA=${c.goalsAgainst}, Pts=${c.points}")
-                }
-
+                Log.d(TAG, "League table generated (${table.size}) entries.")
                 leagueTable = table
             } else {
                 leagueTable = emptyList()
@@ -70,15 +59,10 @@ fun LeagueTableScreen(
             .padding(16.dp)
     ) {
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { showAllLeagues = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Show All Leagues") }
-
         Spacer(Modifier.height(16.dp))
+
         Text(
-            text = if (showAllLeagues) "All Leagues" else leagueName,
+            text = leagueName,
             style = MaterialTheme.typography.headlineMedium
         )
         Spacer(Modifier.height(16.dp))
@@ -86,7 +70,7 @@ fun LeagueTableScreen(
         if (leagueTable.isEmpty()) {
             Text("No fixtures found.")
         } else {
-            // League table headers
+            // Header row
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Pos", modifier = Modifier.width(32.dp))
                 Text("Club", modifier = Modifier.weight(1f))
